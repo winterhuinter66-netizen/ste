@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CS2 Скины — Графики цен</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #121212;
+      color: #fff;
+      padding: 16px;
+      max-width: 600px;
+      margin: 0 auto;
+    }
+    h2 { text-align: center; margin: 10px 0; }
+    input {
+      width: 100%;
+      padding: 12px;
+      margin: 10px 0;
+      border-radius: 8px;
+      border: 1px solid #333;
+      background: #1e1e1e;
+      color: white;
+    }
+    button {
+      width: 100%;
+      padding: 12px;
+      background: #007bff;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+    }
+    #suggestions, #chartContainer {
+      margin-top: 16px;
+    }
+    .suggestion {
+      padding: 10px;
+      background: #252525;
+      margin: 6px 0;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .suggestion:hover {
+      background: #2d2d2d;
+    }
+    canvas {
+      background: #1a1a1a;
+      border-radius: 8px;
+      margin-top: 10px;
+    }
+    #status {
+      min-height: 24px;
+      margin: 8px 0;
+      color: #ffcc00;
+    }
+  </style>
+</head>
+<body>
+  <h2>📊 CS2 Графики цен</h2>
+  <p>Введите часть названия скина:</p>
+  <input type="text" id="searchInput" placeholder="Например: dragon, karambit, redline" />
+  <button onclick="searchSkins()">Найти скины</button>
+  <div id="status"></div>
+  <div id="suggestions"></div>
+  <div id="chartContainer">
+    <canvas id="priceChart" height="200"></canvas>
+  </div>
+
+  <script>
+    // СПИСОК ПОПУЛЯРНЫХ СКИНОВ CS2 (усечён для скорости)
+    const allSkins = [
+      "AK-47 | Aquamarine Revenge (Field-Tested)",
+      "AK-47 | Aquamarine Revenge (Minimal Wear)",
+      "AK-47 | Aquamarine Revenge (Well-Worn)",
+      "AK-47 | Asiimov (Field-Tested)",
+      "AK-47 | Asiimov (Minimal Wear)",
+      "AK-47 | Bloodsport (Factory New)",
+      "AK-47 | Bloodsport (Field-Tested)",
+      "AK-47 | Case Hardened (Field-Tested)",
+      "AK-47 | Case Hardened (Minimal Wear)",
+      "AK-47 | Fire Serpent (Field-Tested)",
+      "AK-47 | Fire Serpent (Minimal Wear)",
+      "AK-47 | Frontside Misty (Factory New)",
+      "AK-47 | Frontside Misty (Field-Tested)",
+      "AK-47 | Fuel Injector (Factory New)",
+      "AK-47 | Fuel Injector (Field-Tested)",
+      "AK-47 | Fuel Injector (Minimal Wear)",
+      "AK-47 | Hydroponic (Factory New)",
+      "AK-47 | Hydroponic (Field-Tested)",
+      "AK-47 | Redline (Field-Tested)",
+      "AK-47 | Redline (Minimal Wear)",
+      "AK-47 | Redline (Well-Worn)",
+      "AK-47 | Vulcan (Factory New)",
+      "AK-47 | Vulcan (Field-Tested)",
+      "AK-47 | Vulcan (Minimal Wear)",
+      "AWP | Dragon Lore (Factory New)",
+      "AWP | Dragon Lore (Field-Tested)",
+      "AWP | Dragon Lore (Minimal Wear)",
+      "AWP | Fever Dream (Factory New)",
+      "AWP | Fever Dream (Field-Tested)",
+      "AWP | Lightning Strike (Factory New)",
+      "AWP | Lightning Strike (Field-Tested)",
+      "AWP | Medusa (Factory New)",
+      "AWP | Medusa (Field-Tested)",
+      "AWP | Medusa (Minimal Wear)",
+      "AWP | Neo Noire (Factory New)",
+      "AWP | Neo Noire (Field-Tested)",
+      "AWP | Oni Taiji (Factory New)",
+      "AWP | Oni Taiji (Field-Tested)",
+      "AWP | Phobos (Factory New)",
+      "AWP | Phobos (Field-Tested)",
+      "AWP | Pink DDPAT (Factory New)",
+      "AWP | Pink DDPAT (Field-Tested)",
+      "AWP | Redline (Factory New)",
+      "AWP | Redline (Field-Tested)",
+      "AWP | Sun in Leo (Factory New)",
+      "AWP | Worm God (Factory New)",
+      "Bayonet | Blue Steel (Factory New)",
+      "Bayonet | Blue Steel (Field-Tested)",
+      "Bayonet | Crimson Web (Factory New)",
+      "Bayonet | Crimson Web (Field-Tested)",
+      "Bayonet | Fade (Factory New)",
+      "Bayonet | Fade (Minimal Wear)",
+      "Bayonet | Forest DDPAT (Factory New)",
+      "Bayonet | Forest DDPAT (Field-Tested)",
+      "Bayonet | Slaughter (Factory New)",
+      "Bayonet | Stained (Factory New)",
+      "Bayonet | Tiger Tooth (Factory New)",
+      "Butterfly Knife | Blue Steel (Factory New)",
+      "Butterfly Knife | Crimson Web (Factory New)",
+      "Butterfly Knife | Fade (Factory New)",
+      "Butterfly Knife | Slaughter (Factory New)",
+      "Butterfly Knife | Tiger Tooth (Factory New)",
+      "Desert Eagle | Blaze (Factory New)",
+      "Desert Eagle | Blaze (Minimal Wear)",
+      "Desert Eagle | Code Red (Factory New)",
+      "Desert Eagle | Conspiracy (Factory New)",
+      "Desert Eagle | Golden Koi (Factory New)",
+      "Desert Eagle | Hypnotic (Factory New)",
+      "Desert Eagle | Kumicho Dragon (Factory New)",
+      "Desert Eagle | Mecha Industries (Factory New)",
+      "Desert Eagle | Meteorite (Factory New)",
+      "Desert Eagle | Midnight Storm (Factory New)",
+      "Desert Eagle | Mudder (Factory New)",
+      "Desert Eagle | Naga (Factory New)",
+      "Desert Eagle | Oxide Blaze (Factory New)",
+      "Desert Eagle | Printstream (Factory New)",
+      "Desert Eagle | Urban DDPAT (Factory New)",
+      "Glock-18 | Fade (Factory New)",
+      "Glock-18 | Royal Legion (Factory New)",
+      "Karambit | Blue Steel (Factory New)",
+      "Karambit | Crimson Web (Factory New)",
+      "Karambit | Doppler (Factory New)",
+      "Karambit | Fade (Factory New)",
+      "Karambit | Forest DDPAT (Factory New)",
+      "Karambit | Lore (Factory New)",
+      "Karambit | Slaughter (Factory New)",
+      "Karambit | Stained (Factory New)",
+      "Karambit | Tiger Tooth (Factory New)",
+      "M4A4 | Buzz Kill (Factory New)",
+      "M4A4 | Daybreak (Factory New)",
+      "M4A4 | Desolate Space (Factory New)",
+      "M4A4 | Evil Daimyo (Factory New)",
+      "M4A4 | Howl (Factory New)",
+      "M4A4 | Royal Paladin (Factory New)",
+      "M4A4 | The Battle Station (Factory New)",
+      "M4A4 | X-Ray (Factory New)",
+      "M4A4 | Zirka (Factory New)",
+      "M4A1-S | Bright Water (Factory New)",
+      "M4A1-S | Chantico's Fire (Factory New)",
+      "M4A1-S | Cyber Security (Factory New)",
+      "M4A1-S | Dark Age (Factory New)",
+      "M4A1-S | Golden Coil (Factory New)",
+      "M4A1-S | Hot Rod (Factory New)",
+      "M4A1-S | Hyper Beast (Factory New)",
+      "M4A1-S | Icarus Fell (Factory New)",
+      "M4A1-S | Mecha Industries (Factory New)",
+      "M4A1-S | Neon Rider (Factory New)",
+      "M4A1-S | Neo-Noir (Factory New)",
+      "M4A1-S | Nightmare (Factory New)",
+      "M4A1-S | Player Two (Factory New)",
+      "M4A1-S | Printstream (Factory New)",
+      "M4A1-S | Short Circuit (Factory New)",
+      "M4A1-S | VariCamo (Factory New)",
+      "M4A1-S | Basilisk (Factory New)",
+      "MP9 | Ruby Poison Dart (Factory New)",
+      "P250 | Asiimov (Factory New)",
+      "P250 | Cartel (Factory New)",
+      "P250 | Crimson Kimono (Factory New)",
+      "P250 | Mehndi (Factory New)",
+      "P250 | Mint Kimono (Factory New)",
+      "P250 | Nuclear Threat (Factory New)",
+      "P250 | Supernova (Factory New)",
+      "P250 | Valence (Factory New)",
+      "P250 | Wingshot (Factory New)",
+      "USP-S | Blood Tiger (Factory New)",
+      "USP-S | Business Class (Factory New)",
+      "USP-S | Caiman (Factory New)",
+      "USP-S | Cyrex (Factory New)",
+      "USP-S | Dark Water (Factory New)",
+      "USP-S | Guardian (Factory New)",
+      "USP-S | Kill Confirmed (Factory New)",
+      "USP-S | Lead Conduit (Factory New)",
+      "USP-S | Neo-Noir (Factory New)",
+      "USP-S | Overgrowth (Factory New)",
+      "USP-S | Para Green (Factory New)",
+      "USP-S | Printstream (Factory New)",
+      "USP-S | Royal Blue (Factory New)",
+      "USP-S | Road Rash (Factory New)",
+      "USP-S | Serum (Factory New)",
+      "USP-S | Ticket to Hell (Factory New)",
+      "USP-S | Torque (Factory New)"
+    ];
+
+    Telegram.WebApp.ready();
+    Telegram.WebApp.expand();
+
+    let chartInstance = null;
+
+    function searchSkins() {
+      const query = document.getElementById('searchInput').value.trim().toLowerCase();
+      const suggestionsDiv = document.getElementById('suggestions');
+      const statusDiv = document.getElementById('status');
+      
+      if (!query) {
+        statusDiv.innerText = "Введите часть названия скина!";
+        suggestionsDiv.innerHTML = '';
+        return;
+      }
+
+      // Фильтруем скины: ищем по словам
+      const results = allSkins.filter(skin => 
+        skin.toLowerCase().includes(query)
+      ).slice(0, 10); // максимум 10 результатов
+
+      if (results.length === 0) {
+        statusDiv.innerText = "Скины не найдены. Попробуйте другое название.";
+        suggestionsDiv.innerHTML = '';
+        return;
+      }
+
+      statusDiv.innerText = `Найдено: ${results.length} скин(ов)`;
+      suggestionsDiv.innerHTML = results.map(skin => 
+        `<div class="suggestion" onclick="loadChart('${skin}')">${skin}</div>`
+      ).join('');
+    }
+
+    async function loadChart(skinName) {
+      const statusDiv = document.getElementById('status');
+      const canvas = document.getElementById('priceChart');
+      statusDiv.innerText = "Загрузка графика...";
+
+      try {
+        const encodedName = encodeURIComponent(skinName);
+        const url = `https://steamcommunity.com/market/pricehistory/?country=US&currency=1&appid=730&market_hash_name=${encodedName}`;
+        const res = await fetch(url);
+        const data = await res.json();
+
+        if (!data || !data.prices || data.prices.length === 0) {
+          statusDiv.innerText = "Не удалось загрузить данные. Попробуйте позже.";
+          return;
+        }
+
+        // Берём последние 7 дней
+        const recent = data.prices.slice(-7);
+        const labels = recent.map(p => new Date(p[0]).toLocaleDateString());
+        const prices = recent.map(p => parseFloat(p[1]));
+
+        if (chartInstance) chartInstance.destroy();
+
+        chartInstance = new Chart(canvas, {
+          type: 'line',
+           {
+            labels: labels,
+            datasets: [{
+              label: 'Цена (USD)',
+              data: prices,
+              borderColor: '#4cd964',
+              backgroundColor: 'rgba(76, 217, 100, 0.1)',
+              tension: 0.3,
+              fill: true
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { labels: { color: '#fff' } }
+            },
+            scales: {
+              x: { ticks: { color: '#aaa' } },
+              y: { ticks: { color: '#aaa' } }
+            }
+          }
+        });
+
+        statusDiv.innerHTML = `✅ Текущая цена: <b>$${prices[prices.length - 1].toFixed(2)}</b>`;
+        document.getElementById('chartContainer').style.display = 'block';
+      } catch (e) {
+        statusDiv.innerText = "Ошибка при загрузке графика.";
+        console.error(e);
+      }
+    }
+
+    // Показываем графики только после выбора
+    document.getElementById('chartContainer').style.display = 'none';
+  </script>
+</body>
+</html>
